@@ -1,27 +1,21 @@
-local rs = game:GetService("ReplicatedStorage")
-local net = rs:FindFirstChild("Network")
-local createRem = net and net:FindFirstChild("Booths_CreateListing", true)
-local removeRem = net and net:FindFirstChild("Booths_RemoveListing", true)
-
-print("CreateListing:", createRem, createRem and createRem.ClassName)
-print("RemoveListing:", removeRem, removeRem and removeRem.ClassName)
-
-if createRem and createRem:IsA("RemoteFunction") and type(hookfunction) == "function" then
-	local oldInvoke
-	oldInvoke = hookfunction(createRem.InvokeServer, function(self, ...)
-		local args = { ... }
-		local ok, r1, r2 = pcall(oldInvoke, self, ...)
-		print("[CREATE]", "ok=", ok, "args=", table.concat(args, ", "), "ret1=", tostring(r1), "ret2=", tostring(r2))
-		return r1, r2
+if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
+	local oldNc
+	oldNc = hookmetamethod(game, "__namecall", function(self, ...)
+		local method = getnamecallmethod()
+		if typeof(self) == "Instance" and (method == "InvokeServer" or method == "FireServer") then
+			local n = tostring(self.Name or "")
+			if n == "Booths_CreateListing" or n == "Booths_RemoveListing" then
+				local args = { ... }
+				local ok, r1, r2 = pcall(oldNc, self, ...)
+				local sArgs = {}
+				for i, a in ipairs(args) do sArgs[i] = tostring(a) end
+				print("[" .. n .. "]", "ok=", ok, "args=", table.concat(sArgs, ", "), "ret1=", tostring(r1), "ret2=", tostring(r2))
+				return r1, r2
+			end
+		end
+		return oldNc(self, ...)
 	end)
-end
-
-if removeRem and removeRem:IsA("RemoteFunction") and type(hookfunction) == "function" then
-	local oldRem
-	oldRem = hookfunction(removeRem.InvokeServer, function(self, ...)
-		local args = { ... }
-		local ok, r1, r2 = pcall(oldRem, self, ...)
-		print("[REMOVE]", "ok=", ok, "args=", table.concat(args, ", "), "ret1=", tostring(r1), "ret2=", tostring(r2))
-		return r1, r2
-	end)
+	print("Namecall hook active")
+else
+	print("hookmetamethod unavailable")
 end
