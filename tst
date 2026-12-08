@@ -1,4 +1,6 @@
-local root = workspace.TradingPlaza.INTERACT.Machines.TradingTerminal.Screens
+local root = workspace.TradingPlaza.INTERACT.Machines.TradingTerminal
+    :WaitForChild("TradingTerminal _Machine")
+    :WaitForChild("Screens")
 
 local function inspect(obj)
     print("\n========== " .. obj.Name .. " ==========")
@@ -21,7 +23,7 @@ local function inspect(obj)
 end
 
 for _, screen in ipairs(root:GetChildren()) do
-    print("\n\n######## SCREEN:", screen.Name, "########")
+    print("\n######## SCREEN:", screen.Name, "########")
 
     for _, obj in ipairs(screen:GetDescendants()) do
         if obj:IsA("Frame") and obj.Name:match("!!") then
