@@ -1,21 +1,50 @@
-if type(hookmetamethod) == "function" and type(getnamecallmethod) == "function" then
-	local oldNc
-	oldNc = hookmetamethod(game, "__namecall", function(self, ...)
-		local method = getnamecallmethod()
-		if typeof(self) == "Instance" and (method == "InvokeServer" or method == "FireServer") then
-			local n = tostring(self.Name or "")
-			if n == "Booths_CreateListing" or n == "Booths_RemoveListing" then
-				local args = { ... }
-				local ok, r1, r2 = pcall(oldNc, self, ...)
-				local sArgs = {}
-				for i, a in ipairs(args) do sArgs[i] = tostring(a) end
-				print("[" .. n .. "]", "ok=", ok, "args=", table.concat(sArgs, ", "), "ret1=", tostring(r1), "ret2=", tostring(r2))
-				return r1, r2
-			end
-		end
-		return oldNc(self, ...)
-	end)
-	print("Namecall hook active")
-else
-	print("hookmetamethod unavailable")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local LocalPlayer = Players.LocalPlayer
+
+print("=== ШПИОН ЗАПУЩЕН ===")
+
+-- 1. Следим за созданием объектов (UI, ESP, парты и т.д.)
+local oldInstanceNew = Instance.new
+Instance.new = function(className, parent)
+    local obj = oldInstanceNew(className, parent)
+    -- Если это GUI, значит скрипт рисует меню
+    if className == "ScreenGui" or className == "Frame" or className == "TextButton" then
+        print("[UI] Создан объект:", className, "| Имя:", obj.Name)
+    end
+    return obj
 end
+
+-- 2. Следим за отправкой данных в сеть (Webhooks, API)
+local oldRequest = syn and syn.request or http and http.request or http_request
+if oldRequest then
+    local newRequest = function(options)
+        if options.Url then
+            print("=====================================")
+            print("[СЕТЬ] Отправка запроса на:", options.Url)
+            if options.Body then
+                print("[СЕТЬ] Данные:", options.Body)
+            end
+            print("=====================================")
+        end
+        return oldRequest(options)
+    end
+    if syn then syn.request = newRequest end
+    if http then http.request = newRequest end
+    if http_request then http_request = newRequest end
+end
+
+-- 3. Следим за вызовами серверных функций (самое важное для читов)
+local oldNamecall
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+    local method = getnamecallmethod()
+    -- Если скрипт стреляет в сервер (например, для убийства или выдачи денег)
+    if method == "FireServer" or method == "InvokeServer" then
+        local args = {...}
+        print("[СЕРВЕР] Вызов:", self:GetFullName())
+        print("[СЕРВЕР] Аргументы:", args)
+    end
+    return oldNamecall(self, ...)
+end)
+
+print("=== ЖДЕМ ЗАПУСКА СКРИПТА ===")
