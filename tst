@@ -1,30 +1,31 @@
+local root = workspace.TradingPlaza.INTERACT.Machines.TradingTerminal.Screens
 
-local root = workspace.TradingPlaza.INTERACT.Machines.TradingTerminal
+local function inspect(obj)
+    print("\n========== " .. obj.Name .. " ==========")
 
-local function dump(obj, depth)
-    if depth > 9 then return end
-
-    local indent = string.rep("  ", depth)
-    local line = indent .. obj.Name .. " [" .. obj.ClassName .. "]"
-
-    if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-        line ..= ' TEXT="' .. obj.Text .. '"'
+    for name, value in pairs(obj:GetAttributes()) do
+        print("ATTRIBUTE:", name, "=", value)
     end
 
-    if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
-        line ..= ' IMAGE="' .. obj.Image .. '"'
-    end
+    for _, child in ipairs(obj:GetDescendants()) do
+        if child:IsA("TextLabel") or child:IsA("TextButton") then
+            print("TEXT:", child:GetFullName(), "=", child.Text)
+        elseif child:IsA("ImageLabel") or child:IsA("ImageButton") then
+            print("IMAGE:", child:GetFullName(), "=", child.Image)
+        end
 
-    if obj:IsA("ProximityPrompt") then
-        line ..= ' ACTION="' .. obj.ActionText
-            .. '" OBJECT="' .. obj.ObjectText .. '"'
-    end
-
-    print(line)
-
-    for _, child in ipairs(obj:GetChildren()) do
-        dump(child, depth + 1)
+        for name, value in pairs(child:GetAttributes()) do
+            print("ATTRIBUTE:", child:GetFullName(), name, "=", value)
+        end
     end
 end
 
-dump(root, 0)
+for _, screen in ipairs(root:GetChildren()) do
+    print("\n\n######## SCREEN:", screen.Name, "########")
+
+    for _, obj in ipairs(screen:GetDescendants()) do
+        if obj:IsA("Frame") and obj.Name:match("!!") then
+            inspect(obj)
+        end
+    end
+end
