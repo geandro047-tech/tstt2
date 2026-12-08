@@ -1,50 +1,143 @@
+
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local LocalPlayer = Players.LocalPlayer
+local player = Players.LocalPlayer
 
-print("=== ШПИОН ЗАПУЩЕН ===")
+local roots = {
+    {name = "PlayerGui", obj = player:WaitForChild("PlayerGui")},
+    {name = "Workspace", obj = workspace}
+}
 
--- 1. Следим за созданием объектов (UI, ESP, парты и т.д.)
-local oldInstanceNew = Instance.new
-Instance.new = function(className, parent)
-    local obj = oldInstanceNew(className, parent)
-    -- Если это GUI, значит скрипт рисует меню
-    if className == "ScreenGui" or className == "Frame" or className == "TextButton" then
-        print("[UI] Создан объект:", className, "| Имя:", obj.Name)
-    end
-    return obj
-end
+local terms = {"live", "sales", "sale", "recent"}
+local matches = {}
 
--- 2. Следим за отправкой данных в сеть (Webhooks, API)
-local oldRequest = syn and syn.request or http and http.request or http_request
-if oldRequest then
-    local newRequest = function(options)
-        if options.Url then
-            print("=====================================")
-            print("[СЕТЬ] Отправка запроса на:", options.Url)
-            if options.Body then
-                print("[СЕТЬ] Данные:", options.Body)
-            end
-            print("=====================================")
+local function containsTerm(value)
+    value = string.lower(tostring(value or ""))
+    for _, term in ipairs(terms) do
+        if string.find(value, term, 1, true) then
+            return true
         end
-        return oldRequest(options)
     end
-    if syn then syn.request = newRequest end
-    if http then http.request = newRequest end
-    if http_request then http_request = newRequest end
+    return false
 end
 
--- 3. Следим за вызовами серверных функций (самое важное для читов)
-local oldNamecall
-oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-    local method = getnamecallmethod()
-    -- Если скрипт стреляет в сервер (например, для убийства или выдачи денег)
-    if method == "FireServer" or method == "InvokeServer" then
-        local args = {...}
-        print("[СЕРВЕР] Вызов:", self:GetFullName())
-        print("[СЕРВЕР] Аргументы:", args)
-    end
-    return oldNamecall(self, ...)
-end)
+local function getPath(obj)
+    local ok, path = pcall(function()
+        return obj:GetFullName()
+    end)
+    return ok and path or obj.Name
+end
 
-print("=== ЖДЕМ ЗАПУСКА СКРИПТА ===")
+for _, entry in ipairs(roots) do
+    for _, obj in ipairs(entry.obj:GetDescendants()) do
+        local nameMatch = containsTerm(obj.Name)
+        local textMatch = false
+
+        if obj:IsA("TextLabel")
+        or obj:IsA("TextButton")
+        or obj:IsA("TextBox") then
+            textMatch = containsTerm(obj.Text)
+        end
+
+        if nameMatch or textMatch then
+            table.insert(matches, {
+                obj = obj,
+                source = entry.name,
+                reason = nameMatch and "NAME" or "TEXT"
+            })
+        end
+    end
+end
+
+local output = {}
+local dumped = {}
+local total = 0
+
+local function add(line)
+    table.insert(output, line)
+end
+
+local function dumpTree(root)
+    local path = getPath(root)
+    if dumped[path] then return end
+    dumped[path] = true
+
+    add("")
+    add("===== UI ROOT: " .. path .. " =====")
+
+    local count = 0
+
+    local function walk(obj, depth)
+        if count >= 140 or depth > 6 then return end
+        count += 1
+
+        local line = string.rep("  ", depth)
+            .. obj.Name .. " [" .. obj.ClassName .. "]"
+
+        if obj:IsA("TextLabel")
+        or obj:IsA("TextButton")
+        or obj:IsA("TextBox") then
+            line ..= ' TEXT="' .. string.sub(obj.Text, 1, 120) .. '"'
+        end
+
+        if obj:IsA("ImageLabel") or obj:IsA("ImageButton") then
+            line ..= ' IMAGE="' .. tostring(obj.Image) .. '"'
+        end
+
+        if obj:IsA("GuiObject") then
+            line ..= " Visible=" .. tostring(obj.Visible)
+        elseif obj:IsA("LayerCollector") then
+            line ..= " Enabled=" .. tostring(obj.Enabled)
+        end
+
+        add(line)
+
+        for _, child in ipairs(obj:GetChildren()) do
+            walk(child, depth + 1)
+        end
+    end
+
+    walk(root, 0)
+    total += count
+end
+
+for _, match in ipairs(matches) do
+    local root = match.obj
+
+    for _ = 1, 3 do
+        if not root.Parent then break end
+        root = root.Parent
+
+        if root:IsA("ScreenGui")
+        or root:IsA("SurfaceGui")
+        or root:IsA("BillboardGui") then
+            break
+        end
+    end
+
+    add(
+        "MATCH [" .. match.source .. "/" .. match.reason .. "] "
+        .. getPath(match.obj)
+    )
+
+    dumpTree(root)
+end
+
+if #matches == 0 then
+    add("NO MATCHES: Live/Sales text or object names not found.")
+else
+    add("")
+    add("MATCHES: " .. #matches .. " | DUMPED OBJECTS: " .. total)
+end
+
+local report = table.concat(output, "\n")
+
+if type(setclipboard) == "function" then
+    local ok = pcall(setclipboard, report)
+    if ok then
+        print("PS99 UI diagnostic copied to clipboard.")
+    else
+        print(report)
+    end
+else
+    print(report)
+end
